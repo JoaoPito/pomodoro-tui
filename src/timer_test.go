@@ -1,0 +1,187 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	api "pomodoro-tui/apiclient"
+	"pomodoro-tui/tray"
+
+	"github.com/charmbracelet/bubbles/timer"
+)
+
+// stubPublisher is a tray.Publisher test double that records every status
+// update it receives, so tests can assert on what would have been shown in
+// the OS status bar without touching any real OS/systray integration.
+type stubPublisher struct {
+	updates []tray.Status
+	quit    bool
+}
+
+func (s *stubPublisher) Update(status tray.Status) {
+	s.updates = append(s.updates, status)
+}
+
+func (s *stubPublisher) Quit() {
+	s.quit = true
+}
+
+func (s *stubPublisher) last() tray.Status {
+	if len(s.updates) == 0 {
+		return tray.Status{}
+	}
+	return s.updates[len(s.updates)-1]
+}
+
+// focusSessionTestServer returns an httptest server that fulfils the
+// /tasks/focus endpoint used by UpsertFocusSession, so startTimerView and
+// stopTimer can run without a real API.
+func focusSessionTestServer() *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"id": "3f9e1b3e-1f2a-4b3a-8b3a-2f9e1b3e1f2a",
+		})
+	}))
+}
+
+func newTimerTestModel(apiURL string, pub tray.Publisher) model {
+	client := api.NewClient(apiURL, "test-key", "test-device")
+
+	return model{
+		apiclient:  client,
+		state:      sessionsView,
+		projects:   []api.Project{{ID: 1, Name: "Test Project"}},
+		tasks:      []api.Task{{ID: 7, Name: "Some task"}},
+		selProject: 0,
+		selTask:    0,
+		availSessions: []sessionType{
+			{Name: "work", Duration: 25 * time.Minute},
+		},
+		selSessionType: 0,
+		timer:          timer.New(0),
+		spinner:        CreateNewSpinner(),
+		trayPublisher:  pub,
+	}
+}
+
+func TestStartTimerView_PublishesActiveStatus(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	pub := &stubPublisher{}
+	m := newTimerTestModel(srv.URL, pub)
+
+	m, _ = m.startTimerView()
+
+	if m.state != timerView {
+		t.Fatalf("expected state=%d (timerView), got %d", timerView, m.state)
+	}
+
+	got := pub.last()
+	want := tray.Status{Active: true, ProjectName: "Test Project", Remaining: 25 * time.Minute}
+	if got != want {
+		t.Errorf("expected status %+v, got %+v", want, got)
+	}
+}
+
+func TestUpdateTimer_TickPublishesRemainingTime(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	pub := &stubPublisher{}
+	m := newTimerTestModel(srv.URL, pub)
+	m, _ = m.startTimerView()
+
+	result, _ := m.updateTimer(timer.TickMsg{ID: m.timer.ID()})
+	m = result.(model)
+
+	want := 25*time.Minute - time.Second
+	if m.timer.Timeout != want {
+		t.Fatalf("expected remaining %v, got %v", want, m.timer.Timeout)
+	}
+
+	got := pub.last()
+	wantStatus := tray.Status{Active: true, ProjectName: "Test Project", Remaining: want}
+	if got != wantStatus {
+		t.Errorf("expected status %+v, got %+v", wantStatus, got)
+	}
+}
+
+func TestUpdateTimer_ToggleMsgTogglesTimerAndPublishesPaused(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	pub := &stubPublisher{}
+	m := newTimerTestModel(srv.URL, pub)
+	m, _ = m.startTimerView()
+
+	if !m.timer.Running() {
+		t.Fatal("expected timer to be running right after start")
+	}
+
+	result, cmd := m.updateTimer(tray.ToggleMsg{})
+	m = result.(model)
+
+	if cmd == nil {
+		t.Fatal("expected a command to be returned for ToggleMsg")
+	}
+
+	msg := cmd()
+	startStopMsg, ok := msg.(timer.StartStopMsg)
+	if !ok {
+		t.Fatalf("expected timer.StartStopMsg, got %T", msg)
+	}
+
+	result, _ = m.updateTimer(startStopMsg)
+	m = result.(model)
+
+	if m.timer.Running() {
+		t.Fatal("expected timer to be paused after toggling")
+	}
+
+	got := pub.last()
+	if !got.Paused {
+		t.Errorf("expected status.Paused=true, got %+v", got)
+	}
+}
+
+func TestStopTimer_PublishesIdleStatus(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	pub := &stubPublisher{}
+	m := newTimerTestModel(srv.URL, pub)
+	m, _ = m.startTimerView()
+
+	m, _ = m.stopTimer()
+
+	if m.state != sessionsView {
+		t.Fatalf("expected state=%d (sessionsView), got %d", sessionsView, m.state)
+	}
+
+	got := pub.last()
+	want := tray.Status{Active: false}
+	if got != want {
+		t.Errorf("expected status %+v, got %+v", want, got)
+	}
+}
+
+func TestModel_NilTrayPublisherDoesNotPanic(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	m := newTimerTestModel(srv.URL, nil)
+
+	m, _ = m.startTimerView()
+	result, _ := m.updateTimer(timer.TickMsg{ID: m.timer.ID()})
+	m = result.(model)
+	m, _ = m.stopTimer()
+
+	if m.state != sessionsView {
+		t.Fatalf("expected state=%d (sessionsView), got %d", sessionsView, m.state)
+	}
+}

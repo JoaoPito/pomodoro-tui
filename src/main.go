@@ -7,8 +7,10 @@ import (
 
 	api "pomodoro-tui/apiclient"
 	"pomodoro-tui/config"
+	"pomodoro-tui/tray"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"fyne.io/systray"
 )
 
 func main() {
@@ -30,10 +32,27 @@ func main() {
 		sessions[i] = sessionType{s.Name, s.Duration()}
 	}
 
-	m := NewModel(client, sessions)
+	trayPublisher := tray.NewSystrayPublisher()
+
+	m := NewModel(client, sessions, trayPublisher)
 
 	p := tea.NewProgram(m, tea.WithAltScreen())
-	if _, err := p.Run(); err != nil {
-		log.Fatalf("unable to run tui: %v", err)
-	}
+	trayPublisher.BindProgram(p)
+
+	// systray.Run must be called from the main goroutine: on macOS the
+	// underlying Cocoa APIs require the process's main OS thread. onReady
+	// runs on its own goroutine (spawned internally by systray), which is
+	// where we drive the actual Bubble Tea TUI.
+	systray.Run(func() {
+		trayPublisher.Init()
+
+		if _, err := p.Run(); err != nil {
+			log.Printf("unable to run tui: %v", err)
+		}
+
+		// The TUI exited (ctrl+c, or the tray's "Quit" menu item was
+		// clicked, which calls p.Quit()). Tear down the tray too so the
+		// whole process can exit.
+		systray.Quit()
+	}, func() {})
 }

@@ -14,6 +14,7 @@ A terminal UI Pomodoro / focus-session tracker built in Go with [Bubble Tea](htt
 - **Countdown timer** — counts down the selected session duration. The session is created in the API the moment the timer starts.
 - **Auto-stop & persist** — when the timer reaches zero (or you press `b` to exit early), the session end time is recorded and pushed to the API. The elapsed time is capped at the session duration.
 - **Desktop notifications** — a system notification and a beep sound are triggered when a session finishes.
+- **macOS menu bar status** — while a session is running, the current project name and remaining time are shown in the macOS menu bar (e.g. `MyProject - 24:59`), with a small menu to pause/resume the session or quit the app without switching back to the terminal. See [macOS setup](#macos) below.
 
 ---
 
@@ -35,6 +36,11 @@ For the implementation, I'm using a combination of **Postgres and n8n** for pers
 - **Go 1.22+** (the module uses `go 1.25.7` in `go.mod`; any recent toolchain works)
 - Linux: no extra dependencies (desktop notifications use DBus / libnotify)
 - Windows: no extra dependencies (notifications use the Windows Toast API)
+- **macOS**: the menu bar status feature (`fyne.io/systray`) requires **cgo**, which needs the Xcode Command Line Tools:
+  ```bash
+  xcode-select --install
+  ```
+  Make sure `CGO_ENABLED=1` when building (this is the default on macOS as long as a C compiler is available). See [macOS setup](#macos) for packaging instructions.
 
 ### projects API
 - A running DB (i'm using PostgreSQL)
@@ -107,6 +113,85 @@ go build -o pomodoro-tui .
 ./pomodoro-tui
 ```
 
+### macOS
+
+```bash
+# Clone the repo
+git clone https://github.com/your-user/pomodoro-tui.git
+cd pomodoro-tui/src
+
+# Xcode Command Line Tools are required for cgo (used by the menu bar status feature)
+xcode-select --install
+
+# Install dependencies
+go mod download
+
+# Copy and edit the config
+cp example-config.json config.json
+$EDITOR config.json
+
+# Run directly (a menu bar item should appear immediately)
+go run .
+
+# Or build a binary and run it
+CGO_ENABLED=1 go build -o pomodoro-tui .
+./pomodoro-tui
+```
+
+Running the plain binary as above already shows the status in the menu bar (project name + remaining time), with a small menu offering **Pause/Resume** and **Quit**. This is enough for local development and day-to-day use.
+
+#### Packaging as a proper `.app` (recommended for regular use)
+
+For a more polished experience — a custom icon, a proper app name, and (optionally) hiding the Dock icon so only the menu bar item remains — wrap the binary in a minimal `.app` bundle:
+
+```bash
+CGO_ENABLED=1 go build -o pomodoro-tui .
+
+mkdir -p PomodoroTUI.app/Contents/MacOS
+mkdir -p PomodoroTUI.app/Contents/Resources
+cp pomodoro-tui PomodoroTUI.app/Contents/MacOS/pomodoro-tui
+cp config.json PomodoroTUI.app/Contents/MacOS/config.json
+# optional: cp your-icon.icns PomodoroTUI.app/Contents/Resources/PomodoroTUI.icns
+```
+
+Create `PomodoroTUI.app/Contents/Info.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PomodoroTUI</string>
+    <key>CFBundleExecutable</key>
+    <string>pomodoro-tui</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.yourname.pomodoro-tui</string>
+    <key>CFBundleVersion</key>
+    <string>1.0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <!-- avoid a blurry icon and text on Retina displays -->
+    <key>NSHighResolutionCapable</key>
+    <string>True</string>
+    <!-- uncomment to hide the app from the Dock, keeping only the menu bar item -->
+    <!-- <key>LSUIElement</key>
+    <string>1</string> -->
+    <!-- uncomment if you added an .icns file above -->
+    <!-- <key>CFBundleIconFile</key>
+    <string>PomodoroTUI.icns</string> -->
+</dict>
+</plist>
+```
+
+Then double-click `PomodoroTUI.app` (or `open PomodoroTUI.app`) to launch it like a regular macOS app. The first time it runs, macOS Gatekeeper may block the unsigned binary — right-click the app and choose **Open** once to approve it, or ad-hoc sign it locally:
+
+```bash
+codesign --force --deep --sign - PomodoroTUI.app
+```
+
+> The [`fyne.io/systray`](https://pkg.go.dev/fyne.io/systray) library (used for the menu bar integration) documents this same bundling approach — see its README for more platform notes.
+
 ### Windows
 
 ```powershell
@@ -149,6 +234,8 @@ go build -o pomodoro-tui.exe .
 | Sessions | `enter` | Start timer |
 | Sessions | `b` or `backspace` | Back to tasks |
 | Timer | `b` or `backspace` | Stop timer and save session |
+| Timer (macOS menu bar) | `Pause`/`Resume` menu item | Pause or resume the running timer without switching to the terminal |
+| Timer (macOS menu bar) | `Quit` menu item | Stop the session and quit the app |
 | New task | `tab` / `shift+tab` | Next / previous field |
 | New task | `alt+enter` | Save task and return to task list |
 | New task | `esc` | Cancel and return to task list |
@@ -172,7 +259,8 @@ pomodoro-tui
     ├── item.go            # list.Item adapter
     ├── utils.go           # Generic Map helper
     ├── apiclient/         # HTTP client, domain types, request/response DTOs
-    └── config/            # Config file loading and validation
+    ├── config/            # Config file loading and validation
+    └── tray/              # macOS/other OS menu bar status (fyne.io/systray integration)
 ```
 
 ---

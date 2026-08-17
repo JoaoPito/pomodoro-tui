@@ -32,6 +32,5 @@ go.work.sum
 # .vscode/
 
 pomodoro-tui
-AGENTS.md
 .crush/
 config.json
