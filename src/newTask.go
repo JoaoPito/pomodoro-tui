@@ -113,8 +113,10 @@ func (m model) formToTask() api.Task {
 	deadlineInput := f.inputs[deadl].Value()
 	var deadline *time.Time
 	if deadlineInput != "" {
-		year := time.Now().Year()
+		// Use UTC year to ensure consistency
+		year := time.Now().UTC().Year()
 		deadlineTime, _ := time.Parse("02-01-2006", fmt.Sprintf("%s-%d", deadlineInput, year))
+		// Ensure the parsed time is in UTC
 		deadline = &deadlineTime
 	}
 

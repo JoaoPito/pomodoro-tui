@@ -13,4 +13,5 @@ type Task struct {
 	Description		string		`json:"description"`
 	Deadline		*time.Time	`json:"deadline"`
 	EstimatedDuration	*time.Duration	`json:"estimated_duration_min"`
+	TotalTimeSeconds	*int64		`json:"total_time_seconds"`
 }
