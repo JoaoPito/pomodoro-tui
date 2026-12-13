@@ -44,21 +44,21 @@ func newSessionsTestModel(desc string) model {
 		},
 		selSessionType: 0,
 		list:           list.New(nil, list.NewDefaultDelegate(), 0, 0),
-		width:          3000,
+		width:          4000,
 		height:         40,
 	}
 }
 
 func TestViewSessions_LongDescriptionTruncatedWithEllipsis(t *testing.T) {
-	longDesc := strings.Repeat("a", 800) + strings.Repeat("b", 300)
+	longDesc := strings.Repeat("a", 1300) + strings.Repeat("b", 300)
 	m := newSessionsTestModel(longDesc)
 
 	out := m.viewSessions()
-	if !strings.Contains(out, strings.Repeat("a", 800)+strings.Repeat("b", 100)+"...") {
-		t.Errorf("expected description truncated to 900 chars + \"...\", got:\n%s", out)
+	if !strings.Contains(out, strings.Repeat("a", 1300)+strings.Repeat("b", 200)+"...") {
+		t.Errorf("expected description truncated to 1500 chars + \"...\", got:\n%s", out)
 	}
-	if strings.Contains(out, strings.Repeat("b", 101)) {
-		t.Errorf("expected no characters beyond 900 in the description, got:\n%s", out)
+	if strings.Contains(out, strings.Repeat("b", 201)) {
+		t.Errorf("expected no characters beyond 1500 in the description, got:\n%s", out)
 	}
 }
 

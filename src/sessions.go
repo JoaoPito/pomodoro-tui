@@ -10,7 +10,7 @@ import (
 
 // sessionsDescMaxChars is the description cap for the session-selection
 // (list) screen; the post-session screen uses the smaller descMaxChars.
-const sessionsDescMaxChars = 900
+const sessionsDescMaxChars = 1500
 
 func sessionsListWidth(totalWidth int) int {
 	h, _ := docStyle.GetFrameSize()

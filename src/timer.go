@@ -95,11 +95,14 @@ func (m model) updateTimer(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil 
 }
 
+// focusDescMaxChars is the description cap on the timer (focus) screen.
+const focusDescMaxChars = 1500
+
 func (m model) viewTimer() string {
 	task := m.tasks[m.selTask]
 
 	s := titleStyle.Render(boldTitleStyle.Render("> " + task.Name)) + "\n\n"
-	s += subTextStyle.Render(task.Description) + "\n\n"
+	s += subTextStyle.Render(truncateDescription(task.Description, focusDescMaxChars)) + "\n\n"
 	s += timerStyle.Render(spinnerStyle.Render(m.spinner.View() + " ") + m.timer.View() + " remaining...")
 	
 	if m.timer.Timedout() {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,5 +195,37 @@ func TestModel_NilTrayPublisherDoesNotPanic(t *testing.T) {
 
 	if m.state != postSessionView {
 		t.Fatalf("expected state=%d (postSessionView), got %d", postSessionView, m.state)
+	}
+}
+
+func TestViewTimer_LongDescriptionTruncatedWithEllipsis(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	m := newTimerTestModel(srv.URL, nil)
+	m.timer = timer.New(25 * time.Minute)
+	longDesc := strings.Repeat("a", 1300) + strings.Repeat("b", 300)
+	m.tasks[m.selTask].Description = longDesc
+
+	out := m.viewTimer()
+	if !strings.Contains(out, strings.Repeat("a", 1300)+strings.Repeat("b", 200)+"...") {
+		t.Errorf("expected description truncated to 1500 chars + \"...\", got:\n%s", out)
+	}
+	if strings.Contains(out, strings.Repeat("b", 201)) {
+		t.Errorf("expected no characters beyond 1500 in the description, got:\n%s", out)
+	}
+}
+
+func TestViewTimer_ShortDescriptionUnchanged(t *testing.T) {
+	srv := focusSessionTestServer()
+	defer srv.Close()
+
+	m := newTimerTestModel(srv.URL, nil)
+	m.timer = timer.New(25 * time.Minute)
+	m.tasks[m.selTask].Description = "short description"
+
+	out := m.viewTimer()
+	if !strings.Contains(out, "short description") {
+		t.Errorf("expected full short description, got:\n%s", out)
 	}
 }
