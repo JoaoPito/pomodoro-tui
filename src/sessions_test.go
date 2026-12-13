@@ -12,21 +12,21 @@ import (
 
 func TestTruncateDescription_ExactlyMaxUnchanged(t *testing.T) {
 	s := strings.Repeat("a", descMaxChars)
-	if got := truncateDescription(s); got != s {
+	if got := truncateDescription(s, descMaxChars); got != s {
 		t.Errorf("expected %d-char string unchanged, got %d chars", descMaxChars, len(got))
 	}
 }
 
 func TestTruncateDescription_OverMaxGetsEllipsis(t *testing.T) {
 	s := strings.Repeat("a", descMaxChars+1)
-	got := truncateDescription(s)
+	got := truncateDescription(s, descMaxChars)
 	if got != s[:descMaxChars]+"..." {
 		t.Errorf("expected first %d chars + \"...\", got %q", descMaxChars, got)
 	}
 }
 
 func TestTruncateDescription_Empty(t *testing.T) {
-	if got := truncateDescription(""); got != "" {
+	if got := truncateDescription("", descMaxChars); got != "" {
 		t.Errorf("expected empty string unchanged, got %q", got)
 	}
 }
@@ -44,21 +44,31 @@ func newSessionsTestModel(desc string) model {
 		},
 		selSessionType: 0,
 		list:           list.New(nil, list.NewDefaultDelegate(), 0, 0),
-		width:          1000,
+		width:          3000,
 		height:         40,
 	}
 }
 
 func TestViewSessions_LongDescriptionTruncatedWithEllipsis(t *testing.T) {
-	longDesc := strings.Repeat("a", 250) + strings.Repeat("b", 200)
+	longDesc := strings.Repeat("a", 800) + strings.Repeat("b", 300)
 	m := newSessionsTestModel(longDesc)
 
 	out := m.viewSessions()
-	if !strings.Contains(out, strings.Repeat("a", 250)+strings.Repeat("b", 50)+"...") {
-		t.Errorf("expected description truncated to 300 chars + \"...\", got:\n%s", out)
+	if !strings.Contains(out, strings.Repeat("a", 800)+strings.Repeat("b", 100)+"...") {
+		t.Errorf("expected description truncated to 900 chars + \"...\", got:\n%s", out)
 	}
-	if strings.Contains(out, strings.Repeat("b", 51)) {
-		t.Errorf("expected no characters beyond 300 in the description, got:\n%s", out)
+	if strings.Contains(out, strings.Repeat("b", 101)) {
+		t.Errorf("expected no characters beyond 900 in the description, got:\n%s", out)
+	}
+}
+
+func TestViewSessions_DescriptionBetweenLimitsNotTruncated(t *testing.T) {
+	desc := strings.Repeat("a", 450) // over the post-session 300 cap, under the 900 list cap
+	m := newSessionsTestModel(desc)
+
+	out := m.viewSessions()
+	if !strings.Contains(out, desc) {
+		t.Errorf("expected full 450-char description on the list screen, got:\n%s", out)
 	}
 }
 

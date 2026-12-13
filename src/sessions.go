@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+// sessionsDescMaxChars is the description cap for the session-selection
+// (list) screen; the post-session screen uses the smaller descMaxChars.
+const sessionsDescMaxChars = 900
+
 func sessionsListWidth(totalWidth int) int {
 	h, _ := docStyle.GetFrameSize()
 	return (totalWidth - h) * 60 / 100
@@ -71,7 +75,7 @@ func (m model) viewSessions() string {
 	listWidth := sessionsListWidth(m.width)
 	descWidth := availWidth - listWidth
 
-	desc := truncateDescription(m.tasks[m.selTask].Description)
+	desc := truncateDescription(m.tasks[m.selTask].Description, sessionsDescMaxChars)
 	if desc == "" {
 		desc = "(no description)"
 	}

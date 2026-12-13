@@ -26,11 +26,11 @@ var postSessionOptionLabels = []string{
 
 const descMaxChars = 300
 
-// truncateDescription caps a description at descMaxChars, appending "..."
+// truncateDescription caps a description at maxChars, appending "..."
 // when the text was cut.
-func truncateDescription(s string) string {
-	if len(s) > descMaxChars {
-		return s[:descMaxChars] + "..."
+func truncateDescription(s string, maxChars int) string {
+	if len(s) > maxChars {
+		return s[:maxChars] + "..."
 	}
 	return s
 }
@@ -158,7 +158,7 @@ func (m model) viewPostSession() string {
 	}
 	s += subTextStyle.Render(indicators) + "\n\n"
 
-	desc := truncateDescription(task.Description)
+	desc := truncateDescription(task.Description, descMaxChars)
 	descPanel := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(lightGray).
