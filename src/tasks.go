@@ -45,9 +45,11 @@ func mapTaskToListItem(t api.Task) list.Item {
 	
 	deadlineStr := "no deadline"
 	if t.Deadline != nil {
-		y, m, d := t.Deadline.Date()
-		loc, _ := time.LoadLocation("America/Sao_Paulo")
-		deadlineEndOfDay := time.Date(y, m, d, 23, 59, 59, 0, loc)
+		// Use UTC for deadline to ensure consistency with database storage
+		// Extract date components in UTC
+		y, m, d := t.Deadline.UTC().Date()
+		// Create end-of-day in UTC
+		deadlineEndOfDay := time.Date(y, m, d, 23, 59, 59, 0, time.UTC)
 		deadlineStr = fmt.Sprintf("%s", humanize.Time(deadlineEndOfDay))
 	}
 

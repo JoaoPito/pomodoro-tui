@@ -46,6 +46,8 @@ func (m model) View() string {
 			s = m.viewNewTask()
 		case deleteTaskView:
 			s = m.viewDeleteTask()
+		case postSessionView:
+			s = m.viewPostSession()
 	}
 
 	return docStyle.Render(s)

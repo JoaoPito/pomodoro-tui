@@ -1,5 +1,9 @@
 package apiclient
 
+// All timestamps sent to and received from the API are in UTC.
+// Epoch timestamps (Unix time) are always in UTC by definition.
+// When receiving timestamps from the API, they should be parsed as UTC.
+
 import (
 	"bytes"
 	"encoding/json"
@@ -78,7 +82,8 @@ func (c *Client) newRequest(method, path string, body interface{}, result interf
 func (c *Client) GetLatestProjects() ([]Project, error) {
 	var projects []Project
 	
-	now := time.Now()
+	// Use UTC for all time calculations to ensure consistency
+	now := time.Now().UTC()
 //	firstDayOfCurMonth := time.Date(
 //		now.Year(),
 //		now.Month(),
@@ -102,7 +107,8 @@ func (c *Client) GetLatestProjects() ([]Project, error) {
 func (c *Client) GetWeekTasksByProject(projectId uint) ([]Task, error) {
 	var tasks []Task
 	
-	now := time.Now()
+	// Use UTC for all time calculations to ensure consistency
+	now := time.Now().UTC()
 
 	lastWeek := now.AddDate(0, 0, -7)
 	nextWeek := now.AddDate(0, 0, 7)
