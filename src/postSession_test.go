@@ -288,8 +288,8 @@ func TestViewPostSession_DescriptionTruncatedAt300Chars(t *testing.T) {
 	m, _ = m.startPostSessionView()
 
 	out := m.viewPostSession()
-	if !strings.Contains(out, strings.Repeat("a", 250)+strings.Repeat("b", 50)) {
-		t.Errorf("expected description truncated to 300 chars, got:\n%s", out)
+	if !strings.Contains(out, strings.Repeat("a", 250)+strings.Repeat("b", 50)+"...") {
+		t.Errorf("expected description truncated to 300 chars + \"...\", got:\n%s", out)
 	}
 	if strings.Contains(out, strings.Repeat("b", 51)) {
 		t.Errorf("expected no characters beyond 300 in the description, got:\n%s", out)

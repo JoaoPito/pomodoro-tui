@@ -2,10 +2,10 @@ package main
 
 import (
 	"fmt"
-	"time"
 	"github.com/charmbracelet/bubbles/list"
-	"github.com/charmbracelet/lipgloss"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"time"
 )
 
 func sessionsListWidth(totalWidth int) int {
@@ -71,17 +71,17 @@ func (m model) viewSessions() string {
 	listWidth := sessionsListWidth(m.width)
 	descWidth := availWidth - listWidth
 
-	desc := m.tasks[m.selTask].Description
+	desc := truncateDescription(m.tasks[m.selTask].Description)
 	if desc == "" {
 		desc = "(no description)"
 	}
 	if m.tasks[m.selTask].EstimatedDuration != nil {
-		estimatedDurationMins := (*m.tasks[m.selTask].EstimatedDuration) * time.Minute 
+		estimatedDurationMins := (*m.tasks[m.selTask].EstimatedDuration) * time.Minute
 		desc += lipgloss.NewStyle().Faint(true).Render(fmt.Sprintf("\n\nEstim. duration: %s", estimatedDurationMins.String()))
 	}
 
 	descPanel := lipgloss.NewStyle().
-		Width(descWidth - 4).
+		Width(descWidth-4).
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(lightGray).
 		Padding(1, 1).
