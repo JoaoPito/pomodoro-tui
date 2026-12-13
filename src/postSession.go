@@ -24,7 +24,16 @@ var postSessionOptionLabels = []string{
 	"Mark completed & choose another",
 }
 
-const postSessionDescMaxChars = 300
+const descMaxChars = 300
+
+// truncateDescription caps a description at descMaxChars, appending "..."
+// when the text was cut.
+func truncateDescription(s string) string {
+	if len(s) > descMaxChars {
+		return s[:descMaxChars] + "..."
+	}
+	return s
+}
 
 func isBreakSession(s sessionType) bool {
 	return strings.Contains(strings.ToLower(s.Name), "break")
@@ -149,10 +158,7 @@ func (m model) viewPostSession() string {
 	}
 	s += subTextStyle.Render(indicators) + "\n\n"
 
-	desc := task.Description
-	if len(desc) > postSessionDescMaxChars {
-		desc = desc[:postSessionDescMaxChars]
-	}
+	desc := truncateDescription(task.Description)
 	descPanel := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(lightGray).
